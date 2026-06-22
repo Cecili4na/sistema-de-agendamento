@@ -1,0 +1,49 @@
+export type EventStatus = "scheduled" | "canceled" | "in_progress" | "completed";
+
+export const STATUS_CONFIG: Record<
+  EventStatus,
+  { label: string; color: string; description: string }
+> = {
+  scheduled: {
+    label: "Agendado",
+    color: "#0047BB",
+    description: "Agendamento confirmado",
+  },
+  canceled: {
+    label: "Cancelado",
+    color: "#DC2626",
+    description: "Agendamento cancelado",
+  },
+  in_progress: {
+    label: "Em execução",
+    color: "#F97316",
+    description: "Serviço em andamento",
+  },
+  completed: {
+    label: "Finalizado / Entregue",
+    color: "#16A34A",
+    description: "Serviço concluído ou veículo entregue",
+  },
+};
+
+export const STATUS_ORDER: EventStatus[] = [
+  "scheduled",
+  "in_progress",
+  "completed",
+  "canceled",
+];
+
+export function normalizeStatus(status?: string): EventStatus {
+  if (status === "canceled") return "canceled";
+  if (status === "in_progress") return "in_progress";
+  if (status === "completed") return "completed";
+  return "scheduled";
+}
+
+export function getEventColor(status?: string): string {
+  return STATUS_CONFIG[normalizeStatus(status)].color;
+}
+
+export function getStatusLabel(status?: string): string {
+  return STATUS_CONFIG[normalizeStatus(status)].label;
+}

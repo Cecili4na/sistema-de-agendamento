@@ -6,6 +6,7 @@ import path from "path";
 export default defineConfig({
   plugins: [remix(), tsconfigPaths()],
   resolve: {
+    dedupe: ['react', 'react-dom'],
     alias: {
       '~': path.resolve(__dirname, 'app'), // Define "~" como a pasta "app"
     },
@@ -15,6 +16,18 @@ export default defineConfig({
     host: 'localhost',
   },
   optimizeDeps: {
-    include: ['react', 'react-dom', 'react-dom/client'],
+    include: [
+      'react',
+      'react-dom',
+      'react-dom/client',
+      '@radix-ui/react-dialog',
+      '@radix-ui/react-alert-dialog',
+    ],
+  },
+  ssr: {
+    noExternal: [
+      '@radix-ui/react-dialog',
+      '@radix-ui/react-alert-dialog',
+    ],
   },
 });

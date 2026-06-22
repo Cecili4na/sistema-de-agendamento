@@ -6,6 +6,15 @@ import { useState } from "react";
 import { Printer, Edit } from "lucide-react";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import {
+  EventStatus,
+  STATUS_CONFIG,
+  STATUS_ORDER,
+  getEventColor,
+  getStatusLabel,
+  normalizeStatus,
+} from "../lib/event-status";
+import { cn } from "../lib/utils";
 
 interface EventDetailsModalProps {
   isOpen: boolean;
@@ -16,6 +25,22 @@ interface EventDetailsModalProps {
 
 export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: EventDetailsModalProps) {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+
+  const currentStatus = normalizeStatus(selectedEvent?.status);
+
+  const handleStatusChange = async (status: EventStatus) => {
+    if (!selectedEvent || status === currentStatus) return;
+
+    setIsUpdatingStatus(true);
+    try {
+      await updateDoc(doc(db, "events", selectedEvent.id), { status });
+    } catch (error) {
+      console.error("Erro ao atualizar status:", error);
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
 
   const handleCancelEvent = async () => {
     if (!selectedEvent) return;
@@ -155,6 +180,56 @@ export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: Ev
           
           {selectedEvent && (
             <div className="space-y-4">
+              <div
+                className="rounded-lg border p-3"
+                style={{
+                  backgroundColor: `${getEventColor(selectedEvent.status)}15`,
+                  borderColor: getEventColor(selectedEvent.status),
+                }}
+              >
+                <h3 className="text-sm font-medium text-gray-500">Status atual</h3>
+                <p
+                  className="mt-1 font-semibold"
+                  style={{ color: getEventColor(selectedEvent.status) }}
+                >
+                  {getStatusLabel(selectedEvent.status)}
+                </p>
+              </div>
+
+              <div>
+                <h3 className="mb-2 text-sm font-medium text-gray-500">Alterar cor / status</h3>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {STATUS_ORDER.map((status) => {
+                    const config = STATUS_CONFIG[status];
+                    const isActive = currentStatus === status;
+
+                    return (
+                      <button
+                        key={status}
+                        type="button"
+                        disabled={isUpdatingStatus}
+                        onClick={() => handleStatusChange(status)}
+                        className={cn(
+                          "flex items-center gap-2 rounded-lg border-2 px-3 py-2 text-left text-sm font-medium text-white transition-opacity disabled:opacity-50",
+                          isActive ? "ring-2 ring-offset-2" : "opacity-90 hover:opacity-100"
+                        )}
+                        style={{
+                          backgroundColor: config.color,
+                          borderColor: config.color,
+                          ...(isActive ? { ringColor: config.color } : {}),
+                        }}
+                      >
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-full bg-white/30"
+                          aria-hidden
+                        />
+                        {config.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div>
                 <h3 className="text-sm font-medium text-gray-500">Título</h3>
                 <p className="mt-1">{selectedEvent.title}</p>
@@ -246,17 +321,17 @@ export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: Ev
                 </p>
               </div>
 
-              {selectedEvent.status === "canceled" && (
-                <div className="bg-red-50 p-3 rounded-lg border border-red-200">
-                  <p className="text-red-600 font-medium">Este agendamento foi cancelado</p>
+              {currentStatus === "canceled" && (
+                <div className="rounded-lg border border-red-200 bg-red-50 p-3">
+                  <p className="font-medium text-red-600">Este agendamento foi cancelado</p>
                 </div>
               )}
             </div>
           )}
 
           <DialogFooter className="flex flex-col gap-3 mt-4">
-            <div className="flex justify-between w-full">
-              {selectedEvent && selectedEvent.status !== "canceled" ? (
+            <div className="flex w-full justify-between">
+              {selectedEvent && currentStatus !== "canceled" ? (
                 <Button
                   type="button"
                   variant="destructive"
@@ -265,23 +340,17 @@ export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: Ev
                 >
                   Cancelar Agendamento
                 </Button>
-              ) : selectedEvent && selectedEvent.status === "canceled" ? (
+              ) : selectedEvent && currentStatus === "canceled" ? (
                 <Button
                   type="button"
                   variant="default"
-                  onClick={() => {
-                    if (!selectedEvent) return;
-                    updateDoc(doc(db, "events", selectedEvent.id), {
-                      status: "confirmed"
-                    });
-                    onClose();
-                  }}
+                  onClick={() => handleStatusChange("scheduled")}
                   className="rounded-full bg-green-600 hover:bg-green-700"
                 >
                   Reativar Agendamento
                 </Button>
               ) : (
-                <div></div>
+                <div />
               )}
       
             </div>
@@ -315,7 +384,7 @@ export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: Ev
           <AlertDialogHeader>
             <AlertDialogTitle>Tem certeza que deseja cancelar este agendamento?</AlertDialogTitle>
             <AlertDialogDescription>
-              O agendamento ficará marcado como cancelado e aparecerá em vermelho no calendário.
+              O agendamento ficará marcado como cancelado e aparecerá em vermelho no calendário. Você também pode alterar o status pelos botões de cor acima.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -25,6 +25,8 @@ import { json } from "@remix-run/node";
 import { CalendarEvent } from "../types";
 import EventFormModal from "../components/EventFormMotal";
 import { EventDetailsModal } from "../components/EventDetailsModal";
+import { StatusLegend } from "../components/StatusLegend";
+import { getEventColor } from "../lib/event-status";
 
 interface UserData {
   name: string;
@@ -186,6 +188,7 @@ export default function Dashboard() {
       <main className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-8">
         <div className="bg-white rounded-lg shadow-lg overflow-hidden">
           <div className="p-2 sm:p-6">
+            <StatusLegend />
             <div className="[&_.fc-toolbar.fc-header-toolbar]:flex [&_.fc-toolbar.fc-header-toolbar]:flex-col sm:[&_.fc-toolbar.fc-header-toolbar]:flex-row [&_.fc-toolbar.fc-header-toolbar]:gap-4 sm:[&_.fc-toolbar.fc-header-toolbar]:gap-2 [&_.fc-toolbar.fc-header-toolbar]:mb-6">
               <div className="[&_.fc-toolbar-title]:text-xl [&_.fc-toolbar-title]:font-semibold [&_.fc-toolbar-title]:text-center sm:[&_.fc-toolbar-title]:text-left">
                 <div className="[&_.fc-toolbar-chunk:last-child]:flex [&_.fc-toolbar-chunk:last-child]:flex-col sm:[&_.fc-toolbar-chunk:last-child]:flex-row [&_.fc-toolbar-chunk:last-child]:gap-3 sm:[&_.fc-toolbar-chunk:last-child]:gap-2">
@@ -213,9 +216,16 @@ export default function Dashboard() {
                       selectable={false}
                       dateClick={handleDateClick}
                       weekends={false}
-                      events={events}
+                      events={events.map((event) => {
+                        const color = getEventColor(event.status);
+                        return {
+                          ...event,
+                          backgroundColor: color,
+                          borderColor: color,
+                          textColor: "#ffffff",
+                        };
+                      })}
                       editable={true}
-                      eventColor="#0047BB"
                       height="auto"
                       contentHeight="auto"
                       aspectRatio={isMobile ? 0.8 : 1.35}
@@ -226,28 +236,11 @@ export default function Dashboard() {
                       allDaySlot={false}
                       selectConstraint="businessHours"
                       eventClick={handleEventClick}
-                      eventContent={(eventInfo) => {
-                        const eventId = eventInfo.event.id;
-                        const event = events.find(e => e.id === eventId);
-                        const isCanceled = event?.status === "canceled";
-                        
-                        return (
-                          <div 
-                            className="whitespace-nowrap overflow-hidden text-ellipsis px-2 py-1"
-                            style={{
-                              backgroundColor: isCanceled ? '#A52A2A' : '',
-                              color: isCanceled ? 'white' : '',
-                              borderColor: isCanceled ? '#E9967A' : '',
-                             
-                              height: '100%',
-                              display: 'flex',
-                              alignItems: 'center'
-                            }}
-                          >
-                            {eventInfo.event.title}
-                          </div>
-                        );
-                      }}
+                      eventContent={(eventInfo) => (
+                        <div className="flex h-full items-center overflow-hidden text-ellipsis whitespace-nowrap px-2 py-1">
+                          {eventInfo.event.title}
+                        </div>
+                      )}
                       eventDrop={handleEventDrop}
                       views={{
                         timeGridDay: {
