@@ -1,7 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
-import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import type { DateClickArg } from "@fullcalendar/interaction";
 import type { EventClickArg } from "@fullcalendar/core";
@@ -27,6 +26,47 @@ import EventFormModal from "../components/EventFormMotal";
 import { EventDetailsModal } from "../components/EventDetailsModal";
 import { StatusLegend } from "../components/StatusLegend";
 import { getEventColor } from "../lib/event-status";
+import { AgendaGrid } from "../components/AgendaGrid";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  addDays,
+  addMonths,
+  addWeeks,
+  format,
+  isWeekend,
+  startOfWeek,
+} from "date-fns";
+import { ptBR } from "date-fns/locale";
+
+type AgendaView = "month" | "week" | "day";
+
+const VIEW_LABELS: Record<AgendaView, string> = {
+  month: "Mês",
+  week: "Semana",
+  day: "Dia",
+};
+
+function toBusinessDay(date: Date, direction: 1 | -1 = 1) {
+  let d = date;
+  while (isWeekend(d)) d = addDays(d, direction);
+  return d;
+}
+
+function weekDays(anchor: Date) {
+  const monday = startOfWeek(anchor, { weekStartsOn: 1 });
+  return Array.from({ length: 5 }, (_, i) => addDays(monday, i));
+}
+
+function viewTitle(view: AgendaView, anchor: Date) {
+  if (view === "month") return format(anchor, "MMMM 'de' yyyy", { locale: ptBR });
+  if (view === "day") return format(anchor, "EEEE, d 'de' MMMM", { locale: ptBR });
+  const days = weekDays(anchor);
+  const first = days[0];
+  const last = days[days.length - 1];
+  return first.getMonth() === last.getMonth()
+    ? `${format(first, "d")} – ${format(last, "d 'de' MMM 'de' yyyy", { locale: ptBR })}`
+    : `${format(first, "d 'de' MMM", { locale: ptBR })} – ${format(last, "d 'de' MMM 'de' yyyy", { locale: ptBR })}`;
+}
 
 interface UserData {
   name: string;
@@ -46,17 +86,32 @@ export default function Dashboard() {
   const [eventToEdit, setEventToEdit] = useState<CalendarEvent | null>(null);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [userData, setUserData] = useState<UserData | null>(null);
-  const calendarRef = useRef<FullCalendar | null>(null);
-  const [isMobile, setIsMobile] = useState(false);
+  const [view, setView] = useState<AgendaView>("week");
+  const [anchor, setAnchor] = useState<Date | null>(null);
 
+  // Data e visao inicial so no cliente, para nao divergir do HTML do servidor.
   useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth <= 768);
-    };
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
+    const isPhone = window.innerWidth <= 768;
+    setView(isPhone ? "day" : "week");
+    setAnchor(toBusinessDay(new Date()));
   }, []);
+
+  const navigate = (direction: 1 | -1) => {
+    if (!anchor) return;
+    if (view === "month") setAnchor(addMonths(anchor, direction));
+    else if (view === "week") setAnchor(addWeeks(anchor, direction));
+    else setAnchor(toBusinessDay(addDays(anchor, direction), direction));
+  };
+
+  const openNewAppointment = (date: Date) => {
+    setSelectedDate(date);
+    setIsModalOpen(true);
+  };
+
+  const openDetails = (event: CalendarEvent) => {
+    setSelectedEvent(event);
+    setIsViewModalOpen(true);
+  };
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user: User | null) => {
@@ -129,9 +184,11 @@ export default function Dashboard() {
     };
   }, []);
 
+  // No mes, tocar num dia abre a agenda daquele dia, onde da para ver e
+  // adicionar varios agendamentos por horario.
   const handleDateClick = (arg: DateClickArg) => {
-    setSelectedDate(arg.date);
-    setIsModalOpen(true);
+    setAnchor(toBusinessDay(arg.date));
+    setView("day");
   };
 
   const handleEventClick = (info: EventClickArg) => {
@@ -205,79 +262,97 @@ export default function Dashboard() {
       </nav>
 
       <main className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-8">
-        <div className="bg-white rounded-lg shadow-lg overflow-hidden">
+        <div className="bg-white rounded-lg shadow-lg">
           <div className="p-2 sm:p-6">
             <StatusLegend />
-            <div className="[&_.fc-toolbar.fc-header-toolbar]:flex [&_.fc-toolbar.fc-header-toolbar]:flex-col sm:[&_.fc-toolbar.fc-header-toolbar]:flex-row [&_.fc-toolbar.fc-header-toolbar]:gap-4 sm:[&_.fc-toolbar.fc-header-toolbar]:gap-2 [&_.fc-toolbar.fc-header-toolbar]:mb-6">
-              <div className="[&_.fc-toolbar-title]:text-xl [&_.fc-toolbar-title]:font-semibold [&_.fc-toolbar-title]:text-center sm:[&_.fc-toolbar-title]:text-left">
-                <div className="[&_.fc-toolbar-chunk:last-child]:flex [&_.fc-toolbar-chunk:last-child]:flex-col sm:[&_.fc-toolbar-chunk:last-child]:flex-row [&_.fc-toolbar-chunk:last-child]:gap-3 sm:[&_.fc-toolbar-chunk:last-child]:gap-2">
-                  <div className="[&_.fc-button-group]:flex [&_.fc-button-group]:justify-center [&_.fc-button-group]:gap-2 [&_.fc-button]:h-10 [&_.fc-button]:min-w-[40px] [&_.fc-button]:px-3 [&_.fc-button]:py-2 [&_.fc-button]:text-sm [&_.fc-today-button]:w-full sm:[&_.fc-today-button]:w-auto">
-                    <FullCalendar
-                      ref={calendarRef}
-                      plugins={[
-                        dayGridPlugin, 
-                        timeGridPlugin, 
-                        interactionPlugin
-                      ]}
-                      initialView={isMobile ? "timeGridDay" : "timeGridWeek"}
-                      headerToolbar={{
-                        left: "title",
-                        center: "",
-                        right: "prev,next today dayGridMonth,timeGridWeek,timeGridDay"
-                      }}
-                      buttonText={{
-                        today: 'Hoje',
-                        month: 'Mês',
-                        week: 'Semana',
-                        day: 'Dia'
-                      }}
-                      locale={ptBrLocale}
-                      selectable={false}
-                      dateClick={handleDateClick}
-                      weekends={false}
-                      events={events.map((event) => {
-                        const color = getEventColor(event.status);
-                        return {
-                          ...event,
-                          backgroundColor: color,
-                          borderColor: color,
-                          textColor: "#ffffff",
-                        };
-                      })}
-                      editable={true}
-                      height="auto"
-                      contentHeight="auto"
-                      aspectRatio={isMobile ? 0.8 : 1.35}
-                      slotMinTime="06:00:00"
-                      slotMaxTime="18:00:00"
-                      slotDuration="00:30:00"
-                      snapDuration="00:15:00"
-                      allDaySlot={false}
-                      selectConstraint="businessHours"
-                      eventClick={handleEventClick}
-                      eventContent={(eventInfo) => (
-                        <div className="flex h-full items-center overflow-hidden text-ellipsis whitespace-nowrap px-2 py-1">
-                          {eventInfo.event.title}
-                        </div>
-                      )}
-                      eventDrop={handleEventDrop}
-                      views={{
-                        timeGridDay: {
-                          type: 'timeGrid',
-                          duration: { days: 1 },
-                          buttonText: 'Dia'
-                        },
-                        timeGridWeek: {
-                          type: 'timeGrid',
-                          duration: { weeks: 1 },
-                          buttonText: 'Semana'
-                        }
-                      }}
-                    />
+            {anchor && (
+              <>
+                <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <h2 className="text-center text-xl font-semibold first-letter:uppercase text-gray-900 sm:text-left">
+                    {viewTitle(view, anchor)}
+                  </h2>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <div className="flex">
+                      <button
+                        type="button"
+                        onClick={() => navigate(-1)}
+                        aria-label="Anterior"
+                        className="flex h-10 w-11 items-center justify-center rounded-l-md bg-[#2c3e50] text-white hover:bg-[#1e2b37] active:bg-[#1a252f]"
+                      >
+                        <ChevronLeft className="h-5 w-5" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate(1)}
+                        aria-label="Próximo"
+                        className="flex h-10 w-11 items-center justify-center rounded-r-md border-l border-white/15 bg-[#2c3e50] text-white hover:bg-[#1e2b37] active:bg-[#1a252f]"
+                      >
+                        <ChevronRight className="h-5 w-5" aria-hidden />
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAnchor(toBusinessDay(new Date()))}
+                      className="h-10 rounded-md bg-[#2c3e50] px-4 text-sm text-white hover:bg-[#1e2b37] active:bg-[#1a252f]"
+                    >
+                      Hoje
+                    </button>
+                    <div className="flex" role="group" aria-label="Visualização">
+                      {(Object.keys(VIEW_LABELS) as AgendaView[]).map((v, i, all) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => setView(v)}
+                          aria-pressed={view === v}
+                          className={`h-10 px-4 text-sm text-white ${i === 0 ? "rounded-l-md" : "border-l border-white/15"} ${
+                            i === all.length - 1 ? "rounded-r-md" : ""
+                          } ${view === v ? "bg-[#1a252f]" : "bg-[#2c3e50] hover:bg-[#1e2b37]"}`}
+                        >
+                          {VIEW_LABELS[v]}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
+
+                {view === "month" ? (
+                  <FullCalendar
+                    key={format(anchor, "yyyy-MM")}
+                    plugins={[dayGridPlugin, interactionPlugin]}
+                    initialView="dayGridMonth"
+                    initialDate={anchor}
+                    headerToolbar={false}
+                    locale={ptBrLocale}
+                    weekends={false}
+                    dateClick={handleDateClick}
+                    events={events.map((event) => {
+                      const color = getEventColor(event.status);
+                      return {
+                        ...event,
+                        backgroundColor: color,
+                        borderColor: color,
+                        textColor: "#ffffff",
+                      };
+                    })}
+                    editable={true}
+                    eventDrop={handleEventDrop}
+                    eventClick={handleEventClick}
+                    height="auto"
+                    dayMaxEvents={false}
+                    eventContent={(eventInfo) => (
+                      <div className="truncate px-1 text-xs">{eventInfo.event.title}</div>
+                    )}
+                  />
+                ) : (
+                  <AgendaGrid
+                    days={view === "week" ? weekDays(anchor) : [anchor]}
+                    events={events}
+                    onAdd={openNewAppointment}
+                    onSelect={openDetails}
+                  />
+                )}
+              </>
+            )}
           </div>
         </div>
       </main>

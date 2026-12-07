@@ -7,6 +7,7 @@ import { Plus, X } from "lucide-react";
 import { doc, setDoc, Timestamp } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { CalendarEvent } from "../types";
+import { format } from "date-fns";
 
 interface EventFormModalProps {
   isOpen: boolean;
@@ -14,6 +15,53 @@ interface EventFormModalProps {
   selectedDate: Date | null;
   userData: { uid: string; name: string; } | null;
   eventToEdit?: CalendarEvent | null;
+}
+
+// Lista de horarios de 15 em 15 min: no tablet abre a roleta nativa, sem calendario.
+function TimeSelect({
+  id,
+  name,
+  from,
+  to,
+  defaultValue,
+  emptyLabel,
+  required,
+}: {
+  id: string;
+  name: string;
+  from: number;
+  to: number;
+  defaultValue: string;
+  emptyLabel?: string;
+  required?: boolean;
+}) {
+  const options: string[] = [];
+  for (let minutes = from * 60; minutes < to * 60; minutes += 15) {
+    options.push(
+      `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`
+    );
+  }
+  if (defaultValue && !options.includes(defaultValue)) {
+    options.push(defaultValue);
+    options.sort();
+  }
+
+  return (
+    <select
+      id={id}
+      name={name}
+      defaultValue={defaultValue}
+      required={required}
+      className="flex h-11 w-full rounded-lg border border-input bg-background px-3 text-base tabular-nums shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0047BB]"
+    >
+      {(emptyLabel || !defaultValue) && <option value="">{emptyLabel ?? "Escolha"}</option>}
+      {options.map((time) => (
+        <option key={time} value={time}>
+          {time}
+        </option>
+      ))}
+    </select>
+  );
 }
 
 export default function EventFormModal({
@@ -108,6 +156,14 @@ export default function EventFormModal({
       return;
     }
 
+    const startDay = formData.get("startDate")?.toString();
+    const startTime = formData.get("startTime")?.toString();
+    const start = startDay && startTime ? new Date(`${startDay}T${startTime}`) : selectedDate;
+    if (Number.isNaN(start.getTime())) {
+      alert("Dia ou horário inválido");
+      return;
+    }
+
     setIsLoading(true);
     try {
       const eventId = eventToEdit ? eventToEdit.id : crypto.randomUUID();
@@ -117,14 +173,16 @@ export default function EventFormModal({
         title: formData.get("carModel") 
           ? `${clientName} - ${formData.get("carModel")}`
           : clientName,
-        start: Timestamp.fromDate(selectedDate),
-        end: Timestamp.fromDate(new Date(selectedDate.getTime() + 60 * 60 * 1000)),
+        start: Timestamp.fromDate(start),
+        end: Timestamp.fromDate(new Date(start.getTime() + 60 * 60 * 1000)),
         clientName: clientName,
         carModel: formData.get("carModel")?.toString() || "",
         licensePlate: formData.get("licensePlate")?.toString() || "",
         phone: formData.get("phone")?.toString() || "",
         cpf: formData.get("cpf")?.toString() || "",
         km: formData.get("km")?.toString() || "",
+        ticketNumber: formData.get("ticketNumber")?.toString().trim() || "",
+        deliveryTime: formData.get("deliveryTime")?.toString() || "",
         serviceType: formData.get("serviceType")?.toString() || "",
         services: services.filter(service => service.name.trim() !== ''),
         observations: formData.get("observations")?.toString() || "",
@@ -196,6 +254,64 @@ export default function EventFormModal({
           <div className="space-y-4">
             <h2 className="text-xl font-semibold">{eventToEdit ? "Editar Agendamento" : "Novo Agendamento"}</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="startDate" className="block text-sm font-medium mb-1">
+                    Dia
+                  </label>
+                  <Input
+                    id="startDate"
+                    name="startDate"
+                    type="date"
+                    className="w-full h-11 text-base"
+                    defaultValue={selectedDate ? format(selectedDate, "yyyy-MM-dd") : ""}
+                    required
+                  />
+                </div>
+                <div>
+                  <label htmlFor="startTime" className="block text-sm font-medium mb-1">
+                    Horário
+                  </label>
+                  <TimeSelect
+                    id="startTime"
+                    name="startTime"
+                    from={6}
+                    to={18}
+                    defaultValue={selectedDate ? format(selectedDate, "HH:mm") : ""}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="ticketNumber" className="block text-sm font-medium mb-1">
+                    Nº da ficha <span className="font-normal text-gray-500">(opcional)</span>
+                  </label>
+                  <Input
+                    id="ticketNumber"
+                    name="ticketNumber"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    className="w-full h-11 text-base"
+                    defaultValue={eventToEdit?.ticketNumber || ""}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="deliveryTime" className="block text-sm font-medium mb-1">
+                    Entrega <span className="font-normal text-gray-500">(opcional)</span>
+                  </label>
+                  <TimeSelect
+                    id="deliveryTime"
+                    name="deliveryTime"
+                    from={6}
+                    to={20}
+                    emptyLabel="Sem horário"
+                    defaultValue={eventToEdit?.deliveryTime || ""}
+                  />
+                </div>
+              </div>
+
               <div>
                 <span className="block text-sm font-medium mb-1">
                   Nome do Cliente <span className="text-red-500">*</span>
