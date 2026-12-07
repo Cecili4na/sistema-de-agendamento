@@ -93,21 +93,40 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    const q = query(collection(db, "events"));
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const eventsData = querySnapshot.docs.map(doc => {
-        const data = doc.data();
-        return {
-          id: doc.id,
-          ...data,
-          start: data.start.toDate(),
-          end: data.end.toDate(),
-        };
-      }) as CalendarEvent[];
-      setEvents(eventsData);
+    // So assina os eventos depois que o login estiver carregado; antes disso
+    // o Firestore recusa a leitura (regra exige request.auth) e o listener morre.
+    let unsubscribeEvents: (() => void) | null = null;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      unsubscribeEvents?.();
+      unsubscribeEvents = null;
+      if (!user) return;
+
+      const q = query(collection(db, "events"));
+      unsubscribeEvents = onSnapshot(
+        q,
+        (querySnapshot) => {
+          const eventsData = querySnapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+              id: doc.id,
+              ...data,
+              start: data.start.toDate(),
+              end: data.end.toDate(),
+            };
+          }) as CalendarEvent[];
+          setEvents(eventsData);
+        },
+        (error) => {
+          console.error("Erro ao carregar agendamentos:", error);
+        }
+      );
     });
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribeEvents?.();
+      unsubscribeAuth();
+    };
   }, []);
 
   const handleDateClick = (arg: DateClickArg) => {
