@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { format, isSameDay, isToday, startOfDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Plus } from "lucide-react";
 import type { CalendarEvent } from "../types";
-import { getEventColor, normalizeStatus } from "../lib/event-status";
+import { getEventColor, getEventTextColor, normalizeStatus } from "../lib/event-status";
 
 export const AGENDA_START_HOUR = 6;
 export const AGENDA_END_HOUR = 18;
@@ -15,6 +15,26 @@ interface AgendaGridProps {
   events: CalendarEvent[];
   onAdd: (date: Date) => void;
   onSelect: (event: CalendarEvent) => void;
+  onMove: (event: CalendarEvent, newStart: Date) => void;
+}
+
+const LONG_PRESS_MS = 350;
+const MOVE_TOLERANCE_PX = 8;
+const EDGE_SCROLL_PX = 80;
+
+interface DragState {
+  event: CalendarEvent;
+  x: number;
+  y: number;
+  offsetX: number;
+  offsetY: number;
+  width: number;
+  target: string | null;
+}
+
+function cellKeyAt(x: number, y: number) {
+  const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-cell]");
+  return el?.dataset.cell ?? null;
 }
 
 function slotIndexOf(date: Date) {
@@ -35,8 +55,146 @@ function slotDate(day: Date, index: number) {
  * - Celula ocupada: tocar na hora (coluna da esquerda) abre um "+" naquela
  *   linha para adicionar mais um carro no mesmo horario.
  */
-export function AgendaGrid({ days, events, onAdd, onSelect }: AgendaGridProps) {
+export function AgendaGrid({ days, events, onAdd, onSelect, onMove }: AgendaGridProps) {
   const [expandedSlot, setExpandedSlot] = useState<number | null>(null);
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const dragRef = useRef<DragState | null>(null);
+  const suppressClickRef = useRef(false);
+  const cleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => () => cleanupRef.current?.(), []);
+
+  const updateDrag = (next: DragState | null) => {
+    dragRef.current = next;
+    setDrag(next);
+  };
+
+  const dropAt = (state: DragState) => {
+    if (!state.target) return;
+    const [dayKey, indexText] = state.target.split("|");
+    const day = days.find((d) => format(d, "yyyy-MM-dd") === dayKey);
+    if (!day) return;
+    // Mantem os minutos dentro da faixa (ex.: 06:15 -> 08:15).
+    const offset = (state.event.start.getHours() * 60 + state.event.start.getMinutes()) % SLOT_MINUTES;
+    const newStart = slotDate(day, Number(indexText));
+    newStart.setMinutes(newStart.getMinutes() + offset);
+    if (newStart.getTime() !== state.event.start.getTime()) onMove(state.event, newStart);
+  };
+
+  /**
+   * Mouse: arrasta assim que move alguns pixels.
+   * Toque: segura o cartao ~0,35 s para pegar; mexer antes disso rola a pagina.
+   */
+  const startPress = (
+    e: React.PointerEvent<HTMLButtonElement>,
+    event: CalendarEvent
+  ) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const isTouch = e.pointerType !== "mouse";
+    const rect = e.currentTarget.getBoundingClientRect();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let pointerX = startX;
+    let pointerY = startY;
+    let active = false;
+    let frame = 0;
+
+    const begin = () => {
+      active = true;
+      setExpandedSlot(null);
+      if (isTouch) navigator.vibrate?.(15);
+      updateDrag({
+        event,
+        x: pointerX,
+        y: pointerY,
+        offsetX: startX - rect.left,
+        offsetY: startY - rect.top,
+        width: rect.width,
+        target: cellKeyAt(pointerX, pointerY),
+      });
+      const tick = () => {
+        if (pointerY < EDGE_SCROLL_PX) window.scrollBy(0, -12);
+        else if (pointerY > window.innerHeight - EDGE_SCROLL_PX) window.scrollBy(0, 12);
+        const current = dragRef.current;
+        if (current) {
+          const target = cellKeyAt(pointerX, pointerY);
+          if (target !== current.target) updateDrag({ ...current, target });
+        }
+        frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    };
+
+    const timer = isTouch ? window.setTimeout(begin, LONG_PRESS_MS) : 0;
+
+    const move = (x: number, y: number) => {
+      pointerX = x;
+      pointerY = y;
+      const moved = Math.hypot(x - startX, y - startY) > MOVE_TOLERANCE_PX;
+      if (!active) {
+        if (!moved) return;
+        if (isTouch) return cleanup(); // mexeu antes de segurar: e rolagem
+        begin();
+      }
+      const current = dragRef.current;
+      if (current) updateDrag({ ...current, x, y, target: cellKeyAt(x, y) });
+    };
+
+    const finish = () => {
+      const state = dragRef.current;
+      if (active) {
+        // O clique sintetico chega depois do toque/soltar; ignora ele.
+        suppressClickRef.current = true;
+        window.setTimeout(() => (suppressClickRef.current = false), 400);
+        if (state) dropAt(state);
+      }
+      cleanup();
+    };
+
+    // Mouse: eventos de ponteiro.
+    const onPointerMove = (ev: PointerEvent) => move(ev.clientX, ev.clientY);
+
+    // Toque (Safari do iPad): eventos de toque, que continuam chegando mesmo
+    // quando o navegador cancelaria os de ponteiro. Com o cartao pego,
+    // preventDefault impede a pagina de rolar junto com o dedo.
+    const onTouchMove = (ev: TouchEvent) => {
+      const touch = ev.touches[0];
+      if (!touch) return;
+      if (active) ev.preventDefault();
+      move(touch.clientX, touch.clientY);
+    };
+
+    const onContextMenu = (ev: Event) => {
+      if (active) ev.preventDefault();
+    };
+
+    function cleanup() {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", cleanup);
+      document.removeEventListener("touchmove", onTouchMove);
+      document.removeEventListener("touchend", finish);
+      document.removeEventListener("touchcancel", cleanup);
+      window.removeEventListener("contextmenu", onContextMenu);
+      cleanupRef.current = null;
+      if (dragRef.current) updateDrag(null);
+    }
+
+    cleanupRef.current?.();
+    cleanupRef.current = cleanup;
+    if (isTouch) {
+      document.addEventListener("touchmove", onTouchMove, { passive: false });
+      document.addEventListener("touchend", finish);
+      document.addEventListener("touchcancel", cleanup);
+    } else {
+      window.addEventListener("pointermove", onPointerMove);
+      window.addEventListener("pointerup", finish);
+      window.addEventListener("pointercancel", cleanup);
+    }
+    window.addEventListener("contextmenu", onContextMenu);
+  };
 
   const buckets = new Map<string, CalendarEvent[]>();
   const busySlots = new Set<number>();
@@ -125,14 +283,18 @@ export function AgendaGrid({ days, events, onAdd, onSelect }: AgendaGridProps) {
               const cellBg = expanded ? "bg-blue-50/70" : today ? "bg-amber-50/60" : "";
 
               if (list.length === 0) {
+                const isTarget = drag?.target === key;
                 return (
                   <button
                     key={key}
+                    data-cell={key}
                     type="button"
                     onClick={() => add(cellDate)}
                     aria-label={addLabel}
                     title={addLabel}
-                    className={`group flex min-h-[2.25rem] items-center justify-center border-l border-l-gray-200 ${rowBorder} ${cellBg} hover:bg-blue-50 active:bg-blue-100`}
+                    className={`group flex min-h-[2.25rem] items-center justify-center border-l border-l-gray-200 ${rowBorder} ${
+                      isTarget ? "bg-blue-100 outline outline-2 -outline-offset-2 outline-[#0047BB]" : `${cellBg} hover:bg-blue-50 active:bg-blue-100`
+                    }`}
                   >
                     <Plus
                       className={`h-4 w-4 text-[#0047BB] ${expanded ? "opacity-100" : "opacity-0 group-hover:opacity-60"}`}
@@ -142,10 +304,14 @@ export function AgendaGrid({ days, events, onAdd, onSelect }: AgendaGridProps) {
                 );
               }
 
+              const isTarget = drag?.target === key;
               return (
                 <div
                   key={key}
-                  className={`flex flex-col gap-1 border-l border-l-gray-200 p-1 ${rowBorder} ${cellBg}`}
+                  data-cell={key}
+                  className={`flex flex-col gap-1 border-l border-l-gray-200 p-1 ${rowBorder} ${
+                    isTarget ? "bg-blue-100 outline outline-2 -outline-offset-2 outline-[#0047BB]" : cellBg
+                  }`}
                 >
                   {list.map((event) => {
                     const canceled = normalizeStatus(event.status) === "canceled";
@@ -153,18 +319,25 @@ export function AgendaGrid({ days, events, onAdd, onSelect }: AgendaGridProps) {
                       <button
                         key={event.id}
                         type="button"
-                        onClick={() => onSelect(event)}
-                        className="w-full rounded-md px-2 py-1.5 text-left text-[13px] leading-snug text-white shadow-sm transition-[filter,transform] duration-100 hover:brightness-110 active:scale-[0.98]"
-                        style={{ backgroundColor: getEventColor(event.status) }}
+                        onPointerDown={(e) => startPress(e, event)}
+                        onClick={() => {
+                          if (suppressClickRef.current) return;
+                          onSelect(event);
+                        }}
+                        onContextMenu={(e) => e.preventDefault()}
+                        className={`w-full cursor-grab select-none rounded-md px-2 py-1.5 text-left text-[13px] leading-snug shadow-sm transition-[filter,transform,opacity] duration-100 [-webkit-touch-callout:none] hover:brightness-110 active:scale-[0.98] ${
+                          drag?.event.id === event.id ? "opacity-30" : ""
+                        }`}
+                        style={{ backgroundColor: getEventColor(event.status), color: getEventTextColor(event.status) }}
                       >
                         <span className="mr-1.5 font-semibold tabular-nums opacity-90">
                           {format(event.start, "HH:mm")}
                         </span>
-                        <span className={`break-words ${canceled ? "line-through decoration-white/70" : ""}`}>
+                        <span className={`break-words ${canceled ? "line-through" : ""}`}>
                           {event.title}
                         </span>
                         {(event.ticketNumber || event.deliveryTime) && (
-                          <span className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] font-medium text-white/85">
+                          <span className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] font-medium opacity-85">
                             {event.ticketNumber && <span>Ficha {event.ticketNumber}</span>}
                             {event.deliveryTime && <span>Entrega {event.deliveryTime}</span>}
                           </span>
@@ -190,6 +363,33 @@ export function AgendaGrid({ days, events, onAdd, onSelect }: AgendaGridProps) {
           ];
         })}
       </div>
+
+      {drag && (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed z-50 cursor-grabbing rounded-md px-2 py-1.5 text-left text-[13px] leading-snug shadow-xl ring-2 ring-white/70"
+          style={{
+            left: drag.x - drag.offsetX,
+            top: drag.y - drag.offsetY,
+            width: drag.width,
+            backgroundColor: getEventColor(drag.event.status),
+            color: getEventTextColor(drag.event.status),
+            transform: "rotate(-1.5deg) scale(1.03)",
+          }}
+        >
+          <span className="mr-1.5 font-semibold tabular-nums">
+            {drag.target ? labelForTarget(drag.target, drag.event) : format(drag.event.start, "HH:mm")}
+          </span>
+          {drag.event.title}
+        </div>
+      )}
     </div>
   );
+}
+
+function labelForTarget(target: string, event: CalendarEvent) {
+  const index = Number(target.split("|")[1]);
+  const offset = (event.start.getHours() * 60 + event.start.getMinutes()) % SLOT_MINUTES;
+  const minutes = AGENDA_START_HOUR * 60 + index * SLOT_MINUTES + offset;
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }

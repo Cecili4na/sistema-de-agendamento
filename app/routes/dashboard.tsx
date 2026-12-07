@@ -25,7 +25,7 @@ import { CalendarEvent } from "../types";
 import EventFormModal from "../components/EventFormMotal";
 import { EventDetailsModal } from "../components/EventDetailsModal";
 import { StatusLegend } from "../components/StatusLegend";
-import { getEventColor } from "../lib/event-status";
+import { getEventColor, getEventTextColor } from "../lib/event-status";
 import { AgendaGrid } from "../components/AgendaGrid";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
@@ -203,6 +203,27 @@ export default function Dashboard() {
     setIsViewModalOpen(false);
   };
 
+  // Arrastar na grade de Semana/Dia: mantem a duracao original.
+  const moveEvent = async (event: CalendarEvent, newStart: Date) => {
+    const duration = event.end.getTime() - event.start.getTime() || 60 * 60 * 1000;
+    const previous = events;
+    setEvents((list) =>
+      list.map((e) =>
+        e.id === event.id ? { ...e, start: newStart, end: new Date(newStart.getTime() + duration) } : e
+      )
+    );
+    try {
+      await updateDoc(doc(db, "events", event.id), {
+        start: Timestamp.fromDate(newStart),
+        end: Timestamp.fromDate(new Date(newStart.getTime() + duration)),
+      });
+    } catch (error) {
+      console.error("Erro ao mover agendamento:", error);
+      setEvents(previous);
+      alert("Não foi possível mudar o horário. Tente de novo.");
+    }
+  };
+
   const handleEventDrop = async (dropInfo: EventDropArg) => {
     try {
       const event = events.find(e => e.id === dropInfo.event.id);
@@ -331,7 +352,7 @@ export default function Dashboard() {
                         ...event,
                         backgroundColor: color,
                         borderColor: color,
-                        textColor: "#ffffff",
+                        textColor: getEventTextColor(event.status),
                       };
                     })}
                     editable={true}
@@ -349,6 +370,7 @@ export default function Dashboard() {
                     events={events}
                     onAdd={openNewAppointment}
                     onSelect={openDetails}
+                    onMove={moveEvent}
                   />
                 )}
               </>

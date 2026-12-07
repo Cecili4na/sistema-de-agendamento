@@ -11,6 +11,7 @@ import {
   STATUS_CONFIG,
   STATUS_ORDER,
   getEventColor,
+  getStatusAccent,
   getStatusLabel,
   normalizeStatus,
 } from "../lib/event-status";
@@ -192,7 +193,7 @@ export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: Ev
                 <h3 className="text-sm font-medium text-gray-500">Status atual</h3>
                 <p
                   className="mt-1 font-semibold"
-                  style={{ color: getEventColor(selectedEvent.status) }}
+                  style={{ color: getStatusAccent(selectedEvent.status) }}
                 >
                   {getStatusLabel(selectedEvent.status)}
                 </p>
@@ -212,12 +213,13 @@ export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: Ev
                         disabled={isUpdatingStatus}
                         onClick={() => handleStatusChange(status)}
                         className={cn(
-                          "flex items-center gap-2 rounded-lg border-2 px-3 py-2 text-left text-sm font-medium text-white transition-opacity disabled:opacity-50",
+                          "flex items-center gap-2 rounded-lg border-2 px-3 py-2 text-left text-sm font-medium transition-opacity disabled:opacity-50",
                           isActive ? "ring-2 ring-offset-2" : "opacity-90 hover:opacity-100"
                         )}
                         style={{
                           backgroundColor: config.color,
                           borderColor: config.color,
+                          color: config.textColor,
                           ...(isActive ? { ringColor: config.color } : {}),
                         }}
                       >

@@ -27,6 +27,6 @@ export interface CalendarEvent extends Omit<EventFormData, 'start' | 'end'> {
   km?: string | null;
   ticketNumber?: string | null;
   deliveryTime?: string | null;
-  status?: "confirmed" | "canceled" | "pending" | "scheduled" | "in_progress" | "completed";
+  status?: "confirmed" | "canceled" | "pending" | "scheduled" | "in_progress" | "awaiting_delivery" | "completed";
   createdAt: Date;
 }
