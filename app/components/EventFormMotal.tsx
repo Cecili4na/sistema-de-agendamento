@@ -183,6 +183,7 @@ export default function EventFormModal({
         km: formData.get("km")?.toString() || "",
         ticketNumber: formData.get("ticketNumber")?.toString().trim() || "",
         deliveryTime: formData.get("deliveryTime")?.toString() || "",
+        awaitingParts: eventToEdit?.awaitingParts ?? false,
         serviceType: formData.get("serviceType")?.toString() || "",
         services: services.filter(service => service.name.trim() !== ''),
         observations: formData.get("observations")?.toString() || "",

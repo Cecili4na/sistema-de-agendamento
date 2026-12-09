@@ -4,6 +4,7 @@ import { ptBR } from "date-fns/locale";
 import { Plus } from "lucide-react";
 import type { CalendarEvent } from "../types";
 import { getEventColor, getEventTextColor, normalizeStatus } from "../lib/event-status";
+import { PartsBadge } from "./PartsTag";
 
 export const AGENDA_START_HOUR = 6;
 export const AGENDA_END_HOUR = 18;
@@ -330,9 +331,16 @@ export function AgendaGrid({ days, events, onAdd, onSelect, onMove }: AgendaGrid
                         }`}
                         style={{ backgroundColor: getEventColor(event.status), color: getEventTextColor(event.status) }}
                       >
-                        <span className="mr-1.5 font-semibold tabular-nums opacity-90">
-                          {format(event.start, "HH:mm")}
-                        </span>
+                        {event.awaitingParts && (
+                          <span className="mb-1 flex">
+                            <PartsBadge />
+                          </span>
+                        )}
+                        {event.start.getMinutes() % SLOT_MINUTES !== 0 && (
+                          <span className="mr-1.5 font-semibold tabular-nums opacity-90">
+                            {format(event.start, "HH:mm")}
+                          </span>
+                        )}
                         <span className={`break-words ${canceled ? "line-through" : ""}`}>
                           {event.title}
                         </span>
@@ -380,6 +388,11 @@ export function AgendaGrid({ days, events, onAdd, onSelect, onMove }: AgendaGrid
           <span className="mr-1.5 font-semibold tabular-nums">
             {drag.target ? labelForTarget(drag.target, drag.event) : format(drag.event.start, "HH:mm")}
           </span>
+          {drag.event.awaitingParts && (
+            <span className="mr-1.5">
+              <PartsBadge compact />
+            </span>
+          )}
           {drag.event.title}
         </div>
       )}

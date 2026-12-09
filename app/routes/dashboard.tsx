@@ -28,6 +28,7 @@ import { StatusLegend } from "../components/StatusLegend";
 import { getEventColor, getEventTextColor } from "../lib/event-status";
 import { AgendaGrid } from "../components/AgendaGrid";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { PartsBadge } from "../components/PartsTag";
 import {
   addDays,
   addMonths,
@@ -361,7 +362,10 @@ export default function Dashboard() {
                     height="auto"
                     dayMaxEvents={false}
                     eventContent={(eventInfo) => (
-                      <div className="truncate px-1 text-xs">{eventInfo.event.title}</div>
+                      <div className="flex items-center gap-1 truncate px-1 text-xs">
+                        {eventInfo.event.extendedProps.awaitingParts && <PartsBadge compact />}
+                        <span className="truncate">{eventInfo.event.title}</span>
+                      </div>
                     )}
                   />
                 ) : (
@@ -389,7 +393,7 @@ export default function Dashboard() {
       <EventDetailsModal
         isOpen={isViewModalOpen}
         onClose={() => setIsViewModalOpen(false)}
-        selectedEvent={selectedEvent}
+        selectedEvent={selectedEvent ? events.find((e) => e.id === selectedEvent.id) ?? selectedEvent : null}
         onEdit={handleEditEvent}
       />
 

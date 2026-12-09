@@ -4,6 +4,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { CalendarEvent } from "../types";
 import { useState } from "react";
 import { Printer, Edit } from "lucide-react";
+import { PartsIcon } from "./PartsTag";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import {
@@ -38,6 +39,20 @@ export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: Ev
       await updateDoc(doc(db, "events", selectedEvent.id), { status });
     } catch (error) {
       console.error("Erro ao atualizar status:", error);
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  const handleToggleParts = async () => {
+    if (!selectedEvent) return;
+    setIsUpdatingStatus(true);
+    try {
+      await updateDoc(doc(db, "events", selectedEvent.id), {
+        awaitingParts: !selectedEvent.awaitingParts,
+      });
+    } catch (error) {
+      console.error("Erro ao atualizar etiqueta:", error);
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -233,6 +248,22 @@ export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: Ev
                   })}
                 </div>
               </div>
+
+              <button
+                type="button"
+                disabled={isUpdatingStatus}
+                onClick={handleToggleParts}
+                aria-pressed={!!selectedEvent.awaitingParts}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-lg border-2 px-3 py-2 text-left text-sm font-medium transition-colors disabled:opacity-50",
+                  selectedEvent.awaitingParts
+                    ? "border-gray-900 bg-gray-900 text-white"
+                    : "border-dashed border-gray-300 text-gray-600 hover:border-gray-400"
+                )}
+              >
+                <PartsIcon className="h-4 w-4" />
+                {selectedEvent.awaitingParts ? "Aguardando peça (toque para remover)" : "Marcar como aguardando peça"}
+              </button>
 
               <div>
                 <h3 className="text-sm font-medium text-gray-500">Título</h3>
