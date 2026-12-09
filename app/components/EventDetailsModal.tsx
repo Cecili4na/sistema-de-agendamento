@@ -3,9 +3,9 @@ import { Button } from "../components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../components/ui/alert-dialog";
 import { CalendarEvent } from "../types";
 import { useState } from "react";
-import { Printer, Edit } from "lucide-react";
+import { Printer, Edit, Trash2 } from "lucide-react";
 import { PartsIcon } from "./PartsTag";
-import { doc, updateDoc } from "firebase/firestore";
+import { deleteDoc, doc, updateDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import {
   EventStatus,
@@ -27,6 +27,8 @@ interface EventDetailsModalProps {
 
 export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: EventDetailsModalProps) {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isRemoveDialogOpen, setIsRemoveDialogOpen] = useState(false);
+  const [isRemoving, setIsRemoving] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
   const currentStatus = normalizeStatus(selectedEvent?.status);
@@ -55,6 +57,21 @@ export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: Ev
       console.error("Erro ao atualizar etiqueta:", error);
     } finally {
       setIsUpdatingStatus(false);
+    }
+  };
+
+  const handleRemoveEvent = async () => {
+    if (!selectedEvent) return;
+    setIsRemoving(true);
+    try {
+      await deleteDoc(doc(db, "events", selectedEvent.id));
+      setIsRemoveDialogOpen(false);
+      onClose();
+    } catch (error) {
+      console.error("Erro ao excluir agendamento:", error);
+      alert("Não foi possível excluir o agendamento. Tente de novo.");
+    } finally {
+      setIsRemoving(false);
     }
   };
 
@@ -386,7 +403,7 @@ export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: Ev
             </div>
           )}
 
-          <DialogFooter className="flex flex-col gap-3 mt-4">
+          <DialogFooter className="flex flex-col gap-3 mt-4 sm:flex-col sm:space-x-0">
             <div className="flex w-full justify-between">
               {selectedEvent && currentStatus !== "canceled" ? (
                 <Button
@@ -409,7 +426,17 @@ export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: Ev
               ) : (
                 <div />
               )}
-      
+              {selectedEvent && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setIsRemoveDialogOpen(true)}
+                  className="rounded-full text-red-600 hover:bg-red-50 hover:text-red-700"
+                >
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  Excluir
+                </Button>
+              )}
             </div>
             
             <div className="flex justify-evenly w-full gap-3">
@@ -451,6 +478,31 @@ export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: Ev
               className="bg-red-400 hover:bg-red-400 rounded-full"
             >
               Confirmar Cancelamento
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={isRemoveDialogOpen} onOpenChange={setIsRemoveDialogOpen}>
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir este agendamento?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {selectedEvent?.title ? `"${selectedEvent.title}" ` : "O agendamento "}
+              será apagado de vez e sai da agenda. Não dá para desfazer. Se for só uma desistência, use "Cancelar Agendamento" para manter o registro.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-full">Voltar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handleRemoveEvent();
+              }}
+              disabled={isRemoving}
+              className="bg-red-600 hover:bg-red-700 rounded-full"
+            >
+              {isRemoving ? "Excluindo..." : "Excluir de vez"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
