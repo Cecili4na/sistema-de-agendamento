@@ -184,6 +184,7 @@ export default function EventFormModal({
         ticketNumber: formData.get("ticketNumber")?.toString().trim() || "",
         deliveryTime: formData.get("deliveryTime")?.toString() || "",
         awaitingParts: eventToEdit?.awaitingParts ?? false,
+        mechanic: formData.get("mechanic")?.toString().trim() || "",
         serviceType: formData.get("serviceType")?.toString() || "",
         services: services.filter(service => service.name.trim() !== ''),
         observations: formData.get("observations")?.toString() || "",
@@ -311,6 +312,20 @@ export default function EventFormModal({
                     defaultValue={eventToEdit?.deliveryTime || ""}
                   />
                 </div>
+              </div>
+
+              <div>
+                <label htmlFor="mechanic" className="block text-sm font-medium mb-1">
+                  Mecânico <span className="font-normal text-gray-500">(opcional)</span>
+                </label>
+                <Input
+                  id="mechanic"
+                  name="mechanic"
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  className="w-full h-11 text-base"
+                  defaultValue={eventToEdit?.mechanic || ""}
+                />
               </div>
 
               <div>

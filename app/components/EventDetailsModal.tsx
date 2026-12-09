@@ -149,6 +149,7 @@ export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: Ev
           <p style="margin-bottom: 5px;"><strong>Quilometragem:</strong> ${selectedEvent.km || ''}</p>
           <p style="margin-bottom: 5px;"><strong>Nº da ficha:</strong> ${selectedEvent.ticketNumber || ''}</p>
           <p style="margin-bottom: 5px;"><strong>Horário de entrega:</strong> ${selectedEvent.deliveryTime || ''}</p>
+          <p style="margin-bottom: 5px;"><strong>Mecânico:</strong> ${selectedEvent.mechanic || ''}</p>
         </div>
    
         ${renderServices()}
@@ -316,6 +317,13 @@ export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: Ev
                 <div>
                   <h3 className="text-sm font-medium text-gray-500">Horário de entrega</h3>
                   <p className="mt-1">{selectedEvent.deliveryTime}</p>
+                </div>
+              )}
+
+              {selectedEvent.mechanic && (
+                <div>
+                  <h3 className="text-sm font-medium text-gray-500">Mecânico</h3>
+                  <p className="mt-1">{selectedEvent.mechanic}</p>
                 </div>
               )}
 

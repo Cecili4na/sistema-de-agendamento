@@ -344,10 +344,11 @@ export function AgendaGrid({ days, events, onAdd, onSelect, onMove }: AgendaGrid
                         <span className={`break-words ${canceled ? "line-through" : ""}`}>
                           {event.title}
                         </span>
-                        {(event.ticketNumber || event.deliveryTime) && (
+                        {(event.ticketNumber || event.deliveryTime || event.mechanic) && (
                           <span className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] font-medium opacity-85">
                             {event.ticketNumber && <span>Ficha {event.ticketNumber}</span>}
                             {event.deliveryTime && <span>Entrega {event.deliveryTime}</span>}
+                            {event.mechanic && <span>Mec. {event.mechanic}</span>}
                           </span>
                         )}
                       </button>
