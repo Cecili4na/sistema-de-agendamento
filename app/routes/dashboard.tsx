@@ -25,10 +25,10 @@ import { CalendarEvent } from "../types";
 import EventFormModal from "../components/EventFormMotal";
 import { EventDetailsModal } from "../components/EventDetailsModal";
 import { StatusLegend } from "../components/StatusLegend";
-import { getEventColor, getEventTextColor } from "../lib/event-status";
+import { getEventColor, getEventTextColor, normalizeStatus } from "../lib/event-status";
 import { AgendaGrid } from "../components/AgendaGrid";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { PartsBadge } from "../components/PartsTag";
+import { EventTagBadges } from "../components/EventTags";
 import {
   addDays,
   addMonths,
@@ -362,9 +362,15 @@ export default function Dashboard() {
                     height="auto"
                     dayMaxEvents={false}
                     eventContent={(eventInfo) => (
-                      <div className="flex items-center gap-1 truncate px-1 text-xs">
-                        {eventInfo.event.extendedProps.awaitingParts && <PartsBadge compact />}
-                        <span className="truncate">{eventInfo.event.title}</span>
+                      <div className="flex min-w-0 flex-wrap items-center gap-1 px-1 text-xs">
+                        <EventTagBadges event={eventInfo.event.extendedProps} compact />
+                        <span
+                          className={`truncate ${
+                            normalizeStatus(eventInfo.event.extendedProps.status) === "canceled" ? "line-through" : ""
+                          }`}
+                        >
+                          {eventInfo.event.title}
+                        </span>
                       </div>
                     )}
                   />

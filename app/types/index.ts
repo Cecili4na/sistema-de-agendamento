@@ -28,7 +28,10 @@ export interface CalendarEvent extends Omit<EventFormData, 'start' | 'end'> {
   ticketNumber?: string | null;
   deliveryTime?: string | null;
   awaitingParts?: boolean;
+  carWash?: boolean;
+  alignment?: boolean;
+  thirdPartyService?: boolean;
   mechanic?: string | null;
-  status?: "confirmed" | "canceled" | "pending" | "scheduled" | "in_progress" | "awaiting_delivery" | "completed";
+  status?: "confirmed" | "canceled" | "pending" | "scheduled" | "in_progress" | "awaiting_delivery" | "awaiting_payment" | "completed";
   createdAt: Date;
 }

@@ -3,6 +3,7 @@ export type EventStatus =
   | "canceled"
   | "in_progress"
   | "awaiting_delivery"
+  | "awaiting_payment"
   | "completed";
 
 /**
@@ -23,9 +24,9 @@ export const STATUS_CONFIG: Record<
   },
   canceled: {
     label: "Cancelado",
-    color: "#DC2626",
-    textColor: "#ffffff",
-    accent: "#DC2626",
+    color: "#F9A8D4",
+    textColor: "#831843",
+    accent: "#BE185D",
     description: "Agendamento cancelado",
   },
   in_progress: {
@@ -42,6 +43,13 @@ export const STATUS_CONFIG: Record<
     accent: "#A16207",
     description: "Serviço pronto, aguardando o cliente buscar",
   },
+  awaiting_payment: {
+    label: "Entregue, aguardando pagamento",
+    color: "#DC2626",
+    textColor: "#ffffff",
+    accent: "#DC2626",
+    description: "Veículo entregue, falta o cliente pagar",
+  },
   completed: {
     label: "Finalizado / Entregue",
     color: "#16A34A",
@@ -55,14 +63,16 @@ export const STATUS_ORDER: EventStatus[] = [
   "scheduled",
   "in_progress",
   "awaiting_delivery",
-  "completed",
   "canceled",
+  "completed",
+  "awaiting_payment",
 ];
 
 export function normalizeStatus(status?: string): EventStatus {
   if (status === "canceled") return "canceled";
   if (status === "in_progress") return "in_progress";
   if (status === "awaiting_delivery") return "awaiting_delivery";
+  if (status === "awaiting_payment") return "awaiting_payment";
   if (status === "completed") return "completed";
   return "scheduled";
 }
