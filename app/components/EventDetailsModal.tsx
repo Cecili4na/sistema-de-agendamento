@@ -17,6 +17,7 @@ import {
   normalizeStatus,
 } from "../lib/event-status";
 import { cn } from "../lib/utils";
+import { printTickets } from "../lib/print-tickets";
 
 interface EventDetailsModalProps {
   isOpen: boolean;
@@ -90,120 +91,7 @@ export function EventDetailsModal({ isOpen, onClose, selectedEvent, onEdit }: Ev
 
   const handlePrint = () => {
     if (!selectedEvent) return;
-    
-    const renderServices = () => {
-      if (!selectedEvent.services || selectedEvent.services.length === 0) return '';
-      
-      const servicesList = selectedEvent.services
-        .map(service => `<li>${service.name}</li>`)
-        .join('');
-      
-      return `
-        <div style="border: 1px solid #000; padding: 8px; margin-bottom: 10px;">
-          <h3 style="margin: 0 0 5px 0; font-size: 12px;">Serviços:</h3>
-          <ul style="padding-left: 20px; margin: 0; font-size: 11px;">
-            ${servicesList}
-          </ul>
-        </div>
-      `;
-    };
-   
-    const additionalLines = Array(15)
-      .fill('')
-      .map(() => `<div style="border-bottom: 1px solid #ddd; height: 25px;"></div>`)
-      .join('');
-   
-    const printContent = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <style>
-          * { 
-            box-sizing: border-box; 
-            margin: 0; 
-            padding: 0; 
-          }
-          @media print {
-            @page { 
-              size: A4; 
-              margin: 10mm; 
-            }
-            body { 
-              font-size: 11pt; 
-              line-height: 1.3; 
-            }
-          }
-          body {
-            font-family: Arial, sans-serif; 
-            font-size: 11px; 
-            padding: 15px;
-          }
-        </style>
-      </head>
-      <body>
-        <div style="border: 1px solid #000; padding: 10px; margin-bottom: 10px;">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
-            <img src="/laps-logo.png" alt="LAPS Logo" style="height: 50px; max-width: 120px; object-fit: contain;" />
-            <h1 style="margin: 0; font-size: 15px; text-align: right;">FICHA DE ATENDIMENTO</h1>
-          </div>
-          
-          <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
-            <div style="width: 50%; margin-right: 5px;">
-              <strong style="font-size: 11px;">Data: ____/____/________</strong>
-            </div>
-            <div style="width: 50%; text-align: right;">
-              <strong style="font-size: 11px;">Hora: ____:____</strong>
-            </div>
-          </div>
-        </div>
-   
-        <div style="border: 1px solid #000; padding: 10px; margin-bottom: 10px;">
-          <p style="margin-bottom: 5px;"><strong>Cliente:</strong> ${selectedEvent.clientName || ''}</p>
-          <p style="margin-bottom: 5px;"><strong>Modelo do Carro:</strong> ${selectedEvent.carModel || ''}</p>
-          <p style="margin-bottom: 5px;"><strong>Placa:</strong> ${selectedEvent.licensePlate || ''}</p>
-          <p style="margin-bottom: 5px;"><strong>Telefone:</strong> ${selectedEvent.phone || ''}</p>
-          <p style="margin-bottom: 5px;"><strong>CPF:</strong> ${selectedEvent.cpf || ''}</p>
-          <p style="margin-bottom: 5px;"><strong>Quilometragem:</strong> ${selectedEvent.km || ''}</p>
-          <p style="margin-bottom: 5px;"><strong>Nº da ficha:</strong> ${selectedEvent.ticketNumber || ''}</p>
-          <p style="margin-bottom: 5px;"><strong>Horário de entrega:</strong> ${selectedEvent.deliveryTime || ''}</p>
-          <p style="margin-bottom: 5px;"><strong>Mecânico:</strong> ${selectedEvent.mechanic || ''}</p>
-        </div>
-   
-        ${renderServices()}
-   
-        <div style="border: 1px solid #000; padding: 10px; margin-bottom: 10px;">
-          <h3 style="margin: 0 0 5px 0; font-size: 12px;">Observações:</h3>
-          <p style="font-size: 11px;">${selectedEvent.observations || 'Nenhuma observação adicional.'}</p>
-        </div>
-   
-        <div style="border: 1px solid #000; padding: 10px; margin-bottom: 10px;">
-          <h3 style="margin: 0 0 5px 0; font-size: 12px;">Informações Adicionais:</h3>
-          <div style="display: flex; flex-direction: column;">
-            ${additionalLines}
-          </div>
-        </div>
-   
-     
-      </body>
-      </html>
-    `;
-   
-    requestAnimationFrame(() => {
-      const printWindow = window.open('', '_blank', 'width=800,height=600');
-      
-      if (!printWindow) {
-        alert('Por favor, habilite pop-ups para imprimir');
-        return;
-      }
-   
-      printWindow.document.write(printContent);
-      printWindow.document.close();
-      
-      requestAnimationFrame(() => {
-        printWindow.print();
-        printWindow.close();
-      });
-    });
+    printTickets([selectedEvent]);
   };
 
   return (

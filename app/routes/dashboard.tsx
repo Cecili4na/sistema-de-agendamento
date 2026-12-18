@@ -27,7 +27,8 @@ import { EventDetailsModal } from "../components/EventDetailsModal";
 import { StatusLegend } from "../components/StatusLegend";
 import { getEventColor, getEventTextColor, normalizeStatus } from "../lib/event-status";
 import { AgendaGrid } from "../components/AgendaGrid";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Printer } from "lucide-react";
+import { PrintTicketsDialog } from "../components/PrintTicketsDialog";
 import { EventTagBadges } from "../components/EventTags";
 import {
   addDays,
@@ -89,6 +90,7 @@ export default function Dashboard() {
   const [userData, setUserData] = useState<UserData | null>(null);
   const [view, setView] = useState<AgendaView>("week");
   const [anchor, setAnchor] = useState<Date | null>(null);
+  const [isPrintOpen, setIsPrintOpen] = useState(false);
 
   // Data e visao inicial so no cliente, para nao divergir do HTML do servidor.
   useEffect(() => {
@@ -319,6 +321,14 @@ export default function Dashboard() {
                     >
                       Hoje
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsPrintOpen(true)}
+                      className="flex h-10 items-center gap-2 rounded-md border border-[#2c3e50] px-4 text-sm text-[#2c3e50] hover:bg-gray-100 active:bg-gray-200"
+                    >
+                      <Printer className="h-4 w-4" aria-hidden />
+                      Imprimir fichas
+                    </button>
                     <div className="flex" role="group" aria-label="Visualização">
                       {(Object.keys(VIEW_LABELS) as AgendaView[]).map((v, i, all) => (
                         <button
@@ -402,6 +412,15 @@ export default function Dashboard() {
         selectedEvent={selectedEvent ? events.find((e) => e.id === selectedEvent.id) ?? selectedEvent : null}
         onEdit={handleEditEvent}
       />
+
+      {anchor && (
+        <PrintTicketsDialog
+          isOpen={isPrintOpen}
+          onClose={() => setIsPrintOpen(false)}
+          events={events}
+          initialDate={anchor}
+        />
+      )}
 
       <EventFormModal
         isOpen={isEditModalOpen}
