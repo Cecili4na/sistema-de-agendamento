@@ -25,22 +25,27 @@ import { CalendarEvent } from "../types";
 import EventFormModal from "../components/EventFormMotal";
 import { EventDetailsModal } from "../components/EventDetailsModal";
 import { StatusLegend } from "../components/StatusLegend";
-import { getEventColor, getEventTextColor, normalizeStatus } from "../lib/event-status";
+import { EventStatus, getEventColor, getEventTextColor, normalizeStatus } from "../lib/event-status";
 import { AgendaGrid } from "../components/AgendaGrid";
-import { ChevronLeft, ChevronRight, Printer } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Columns3, Printer } from "lucide-react";
 import { PrintTicketsDialog } from "../components/PrintTicketsDialog";
+import { KanbanBoard } from "../components/KanbanBoard";
 import { EventTagBadges } from "../components/EventTags";
 import {
   addDays,
   addMonths,
   addWeeks,
   format,
+  isSameDay,
+  isSameMonth,
   isWeekend,
+  endOfWeek,
   startOfWeek,
 } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
 type AgendaView = "month" | "week" | "day";
+type AgendaMode = "agenda" | "board";
 
 const VIEW_LABELS: Record<AgendaView, string> = {
   month: "Mês",
@@ -70,6 +75,13 @@ function viewTitle(view: AgendaView, anchor: Date) {
     : `${format(first, "d 'de' MMM", { locale: ptBR })} – ${format(last, "d 'de' MMM 'de' yyyy", { locale: ptBR })}`;
 }
 
+/** O quadro mostra os carros do periodo escolhido: o dia, a semana ou o mes. */
+function inPeriod(date: Date, view: AgendaView, anchor: Date) {
+  if (view === "day") return isSameDay(date, anchor);
+  if (view === "month") return isSameMonth(date, anchor);
+  return date >= startOfWeek(anchor, { weekStartsOn: 1 }) && date <= endOfWeek(anchor, { weekStartsOn: 1 });
+}
+
 interface UserData {
   name: string;
   uid: string;
@@ -91,6 +103,7 @@ export default function Dashboard() {
   const [view, setView] = useState<AgendaView>("week");
   const [anchor, setAnchor] = useState<Date | null>(null);
   const [isPrintOpen, setIsPrintOpen] = useState(false);
+  const [mode, setMode] = useState<AgendaMode>("agenda");
 
   // Data e visao inicial so no cliente, para nao divergir do HTML do servidor.
   useEffect(() => {
@@ -206,6 +219,16 @@ export default function Dashboard() {
     setIsViewModalOpen(false);
   };
 
+  // Quadro: troca o status ao soltar o cartao em outra raia.
+  const changeStatus = async (event: CalendarEvent, status: EventStatus) => {
+    try {
+      await updateDoc(doc(db, "events", event.id), { status });
+    } catch (error) {
+      console.error("Erro ao trocar status:", error);
+      alert("Não foi possível trocar o status. Tente de novo.");
+    }
+  };
+
   // Arrastar na grade de Semana/Dia: mantem a duracao original.
   const moveEvent = async (event: CalendarEvent, newStart: Date) => {
     const duration = event.end.getTime() - event.start.getTime() || 60 * 60 * 1000;
@@ -277,6 +300,16 @@ export default function Dashboard() {
                   Olá, {userData.name}
                 </span>
               )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsPrintOpen(true)}
+                aria-label="Imprimir fichas"
+                className="gap-2"
+              >
+                <Printer className="h-4 w-4" aria-hidden />
+                <span className="hidden sm:inline">Imprimir fichas</span>
+              </Button>
               <Button variant="outline" size="sm" onClick={handleLogout}>
                 Sair
               </Button>
@@ -288,7 +321,30 @@ export default function Dashboard() {
       <main className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-8">
         <div className="bg-white rounded-lg shadow-lg">
           <div className="p-2 sm:p-6">
-            <StatusLegend />
+            <div className="mb-4 flex justify-center sm:justify-start">
+              <div className="inline-flex rounded-lg bg-gray-100 p-1" role="group" aria-label="Modo de exibição">
+                {(
+                  [
+                    ["agenda", "Agenda", CalendarDays],
+                    ["board", "Quadro", Columns3],
+                  ] as const
+                ).map(([value, label, Icon]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setMode(value)}
+                    aria-pressed={mode === value}
+                    className={`flex h-10 items-center gap-2 rounded-md px-4 text-sm font-medium transition-colors ${
+                      mode === value ? "bg-white text-[#0047BB] shadow-sm" : "text-gray-600 hover:text-gray-900"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {mode === "agenda" && <StatusLegend />}
             {anchor && (
               <>
                 <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -321,14 +377,6 @@ export default function Dashboard() {
                     >
                       Hoje
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsPrintOpen(true)}
-                      className="flex h-10 items-center gap-2 rounded-md border border-[#2c3e50] px-4 text-sm text-[#2c3e50] hover:bg-gray-100 active:bg-gray-200"
-                    >
-                      <Printer className="h-4 w-4" aria-hidden />
-                      Imprimir fichas
-                    </button>
                     <div className="flex" role="group" aria-label="Visualização">
                       {(Object.keys(VIEW_LABELS) as AgendaView[]).map((v, i, all) => (
                         <button
@@ -347,7 +395,13 @@ export default function Dashboard() {
                   </div>
                 </div>
 
-                {view === "month" ? (
+                {mode === "board" ? (
+                  <KanbanBoard
+                    events={events.filter((event) => inPeriod(event.start, view, anchor))}
+                    onSelect={openDetails}
+                    onChangeStatus={changeStatus}
+                  />
+                ) : view === "month" ? (
                   <FullCalendar
                     key={format(anchor, "yyyy-MM")}
                     plugins={[dayGridPlugin, interactionPlugin]}
