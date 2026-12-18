@@ -20,6 +20,17 @@ export interface EventFormData {
   };
 }
 
+/** Cliente e carro da ultima visita no Softcom, buscados pela placa. */
+export interface SoftcomClient {
+  plate: string;
+  clientName: string | null;
+  phone: string | null;
+  cpf: string | null;
+  carModel: string | null;
+  lastKm: number | null;
+  lastVisit: { saleCode: number; date: string } | null;
+}
+
 export interface CalendarEvent extends Omit<EventFormData, 'start' | 'end'> {
   id: string;
   start: Date;

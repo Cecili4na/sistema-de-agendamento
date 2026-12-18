@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogClose } from "./ui/dialog";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -6,7 +6,8 @@ import { Textarea } from "./ui/textarea";
 import { Plus, X } from "lucide-react";
 import { doc, setDoc, Timestamp } from "firebase/firestore";
 import { db } from "../lib/firebase";
-import { CalendarEvent } from "../types";
+import { CalendarEvent, SoftcomClient } from "../types";
+import { PlateLookup } from "./PlateLookup";
 import { format } from "date-fns";
 
 interface EventFormModalProps {
@@ -75,6 +76,25 @@ export default function EventFormModal({
   const [appointmentLink, setAppointmentLink] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [services, setServices] = useState([{ name: '' }]);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Dados do Softcom entram so nos campos vazios: nada que ja foi digitado e trocado.
+  const fillFromSoftcom = (client: SoftcomClient) => {
+    const filled: string[] = [];
+    const fields: Array<[string, string | null, string]> = [
+      ["clientName", client.clientName, "nome"],
+      ["carModel", client.carModel, "carro"],
+      ["phone", client.phone, "telefone"],
+      ["cpf", client.cpf, "CPF"],
+    ];
+    for (const [name, value, label] of fields) {
+      const input = formRef.current?.elements.namedItem(name);
+      if (!(input instanceof HTMLInputElement) || !value || input.value.trim()) continue;
+      input.value = value;
+      filled.push(label);
+    }
+    return filled;
+  };
 
   useEffect(() => {
     if (eventToEdit) {
@@ -258,7 +278,7 @@ export default function EventFormModal({
         {(mode === "form" || eventToEdit) && (
           <div className="space-y-4">
             <h2 className="text-xl font-semibold">{eventToEdit ? "Editar Agendamento" : "Novo Agendamento"}</h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="startDate" className="block text-sm font-medium mb-1">
@@ -331,6 +351,11 @@ export default function EventFormModal({
                 />
               </div>
 
+              <PlateLookup
+                defaultValue={eventToEdit?.licensePlate || ""}
+                onFound={fillFromSoftcom}
+              />
+
               <div>
                 <span className="block text-sm font-medium mb-1">
                   Nome do Cliente <span className="text-red-500">*</span>
@@ -353,18 +378,6 @@ export default function EventFormModal({
                   name="carModel" 
                   className="w-full"
                   defaultValue={eventToEdit?.carModel || ""}
-                />
-              </div>
-
-              <div>
-                <span className="block text-sm font-medium mb-1">
-                  Placa
-                </span>
-                <Input 
-                  id="licensePlate" 
-                  name="licensePlate" 
-                  className="w-full"
-                  defaultValue={eventToEdit?.licensePlate || ""}
                 />
               </div>
 
