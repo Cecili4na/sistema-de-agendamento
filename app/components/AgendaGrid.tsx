@@ -351,6 +351,21 @@ export function AgendaGrid({ days, events, onAdd, onSelect, onMove }: AgendaGrid
                     );
                   })}
 
+                  {/* Espaco livre abaixo dos cartoes: tocar cria outro agendamento nesse horario. */}
+                  {!expanded && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!suppressClickRef.current) add(cellDate);
+                      }}
+                      aria-label={addLabel}
+                      title={addLabel}
+                      className="group flex min-h-6 w-full flex-1 items-center justify-center rounded-md hover:bg-blue-50 active:bg-blue-100"
+                    >
+                      <Plus className="h-4 w-4 text-[#0047BB] opacity-0 group-hover:opacity-60" aria-hidden />
+                    </button>
+                  )}
+
                   {expanded && (
                     <button
                       type="button"
